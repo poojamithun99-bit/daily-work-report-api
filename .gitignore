@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .env
 storage/google-credentials.json
+cert.pem
+key.pem
