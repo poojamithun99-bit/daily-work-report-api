@@ -1,15 +1,9 @@
 from flask import Blueprint, jsonify, request
 from config.db import get_db_connection
+from auth_middleware import require_admin
 
 admin_bp = Blueprint("admin", __name__)
 
-def require_admin():
-    # TODO: Uncomment once Meghana wires up Flask session auth
-    # if "user_id" not in session:
-    #     return jsonify({"error": "Unauthorized: please log in"}), 401
-    # if session.get("role") != "admin":
-    #     return jsonify({"error": "Forbidden: admin access only"}), 403
-    return None
 
 # GET /admin/pending-users
 @admin_bp.route("/admin/pending-users", methods=["GET"])
@@ -20,17 +14,20 @@ def get_pending_users():
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
+
     cursor.execute("""
         SELECT id, username, email, display_name, role, status, created_at
         FROM users
         WHERE status = 'pending'
         ORDER BY created_at ASC
     """)
+
     users = cursor.fetchall()
     cursor.close()
     conn.close()
 
     return jsonify({"count": len(users), "users": users}), 200
+
 
 # PATCH /admin/users/<id>
 @admin_bp.route("/admin/users/<int:user_id>", methods=["PATCH"])
@@ -43,18 +40,28 @@ def update_user_status(user_id):
     status = data.get("status", "")
 
     if status not in ("approved", "rejected"):
-        return jsonify({"error": "Status must be 'approved' or 'rejected'"}), 400
+        return jsonify({
+            "error": "Status must be 'approved' or 'rejected'"
+        }), 400
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    cursor.execute("SELECT id FROM users WHERE id = %s", (user_id,))
+    cursor.execute(
+        "SELECT id FROM users WHERE id = %s",
+        (user_id,)
+    )
+
     if not cursor.fetchone():
         cursor.close()
         conn.close()
         return jsonify({"error": "User not found"}), 404
 
-    cursor.execute("UPDATE users SET status = %s WHERE id = %s", (status, user_id))
+    cursor.execute(
+        "UPDATE users SET status = %s WHERE id = %s",
+        (status, user_id)
+    )
+
     conn.commit()
     cursor.close()
     conn.close()
@@ -64,6 +71,7 @@ def update_user_status(user_id):
         "id": user_id,
         "status": status
     }), 200
+
 
 # GET /admin/reports?user_id=&date=&search=
 @admin_bp.route("/admin/reports", methods=["GET"])
@@ -87,6 +95,7 @@ def get_all_reports():
         LEFT JOIN work_report_files f ON f.work_report_id = r.id
         WHERE 1=1
     """
+
     params = []
 
     user_id = request.args.get("user_id")
@@ -101,7 +110,13 @@ def get_all_reports():
 
     search = request.args.get("search")
     if search:
-        sql += " AND (r.description LIKE %s OR u.display_name LIKE %s OR u.username LIKE %s)"
+        sql += """
+            AND (
+                r.description LIKE %s
+                OR u.display_name LIKE %s
+                OR u.username LIKE %s
+            )
+        """
         term = f"%{search}%"
         params.extend([term, term, term])
 
@@ -109,9 +124,14 @@ def get_all_reports():
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
+
     cursor.execute(sql, tuple(params))
     reports = cursor.fetchall()
+
     cursor.close()
     conn.close()
 
-    return jsonify({"count": len(reports), "reports": reports}), 200
+    return jsonify({
+        "count": len(reports),
+        "reports": reports
+    }), 200
