@@ -5,3 +5,4 @@ __pycache__/
 storage/google-credentials.json
 cert.pem
 key.pem
+*.pem
