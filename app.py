@@ -1,8 +1,13 @@
+
 import os
 from flask import Flask, jsonify
 from dotenv import load_dotenv
 from routes.admin import admin_bp
+
+from routes.employee import employee_bp
 from routes.export import export_bp
+
+ 
 
 load_dotenv()
 
@@ -11,6 +16,7 @@ app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-change-later")
 
 app.register_blueprint(admin_bp)
 app.register_blueprint(export_bp)
+app.register_blueprint(employee_bp)
 
 @app.route("/", methods=["GET"])
 def health_check():
