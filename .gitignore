@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
-reports.db
-venv/
 .env
+venv/
+.venv/
