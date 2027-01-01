@@ -12,6 +12,9 @@ from routes.export import export_bp
 load_dotenv()
 
 app = Flask(__name__)
+from routes.reports import reports_bp
+app.register_blueprint(reports_bp)
+
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-change-later")
 
 app.register_blueprint(admin_bp)
