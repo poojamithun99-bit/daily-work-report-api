@@ -1,6 +1,6 @@
 import csv
 import io
-from flask import Blueprint, Response
+from flask import Blueprint, Response, session
 from config.db import get_db_connection
 from auth_middleware import require_admin
 
@@ -20,20 +20,31 @@ def export_csv():
         cursor.execute("""
             SELECT
                 r.id,
-                u.display_name AS employee_name,
+                u.full_name AS employee_name,
                 u.email AS employee_email,
-                r.work_date,
-                r.description,
-                GROUP_CONCAT(f.original_filename SEPARATOR ', ') AS attachments,
-                COUNT(f.id) AS attachment_count,
-                r.created_at
-            FROM work_reports r
+                u.department,
+                r.report_date,
+                r.status,
+                COUNT(t.id) AS task_count,
+                COALESCE(SUM(t.hours), 0) AS total_hours,
+                GROUP_CONCAT(t.title SEPARATOR ' | ') AS task_titles,
+                r.blockers,
+                r.next_plan,
+                r.admin_remark,
+                r.submitted_at
+            FROM reports r
             JOIN users u ON r.user_id = u.id
-            LEFT JOIN work_report_files f ON f.work_report_id = r.id
+            LEFT JOIN report_tasks t ON t.report_id = r.id
             GROUP BY r.id
-            ORDER BY r.work_date DESC, r.created_at DESC
+            ORDER BY r.report_date DESC, r.submitted_at DESC
         """)
         rows = cursor.fetchall()
+
+        cursor.execute("""
+            INSERT INTO audit_log (user_id, action, target_id)
+            VALUES (%s, %s, NULL)
+        """, (session.get("user_id"), "export_reports_csv"))
+        conn.commit()
     finally:
         cursor.close()
         conn.close()
@@ -44,22 +55,32 @@ def export_csv():
         "Report ID",
         "Employee Name",
         "Email",
-        "Work Date",
-        "Description",
-        "Attachment Count",
-        "Attachments",
-        "Created At"
+        "Department",
+        "Report Date",
+        "Status",
+        "Task Count",
+        "Total Hours",
+        "Task Titles",
+        "Blockers",
+        "Next Plan",
+        "Admin Remark",
+        "Submitted At"
     ])
     for row in rows:
         writer.writerow([
             row["id"],
             row["employee_name"],
             row["employee_email"],
-            row["work_date"],
-            row["description"],
-            row["attachment_count"],
-            row["attachments"] or "",
-            row["created_at"]
+            row["department"] or "",
+            row["report_date"],
+            row["status"],
+            row["task_count"],
+            row["total_hours"],
+            row["task_titles"] or "",
+            row["blockers"] or "",
+            row["next_plan"] or "",
+            row["admin_remark"] or "",
+            row["submitted_at"] or ""
         ])
 
     return Response(
